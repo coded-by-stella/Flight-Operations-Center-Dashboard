@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flight Operations Center Dashboard</title>
+  <!-- SEO & Social -->
+  <meta name="description" content="Prototype dashboard for flight & firefighting operations: live map, missions, crew assignments, weather, and checklists." />
+  <meta property="og:title" content="Flight Operations Center Dashboard" />
+  <meta property="og:description" content="Front-end demo for aviation & emergency response operations." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#008eca" />
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet & Chart.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    /* ======================
+       DESIGN TOKENS
+       ====================== */
+    :root{
+      --ratio: 1.250;
+      --normal: 1rem;
+      --small: calc(var(--normal) / var(--ratio));
+      --medium: calc(var(--normal) * var(--ratio));
+      --large: calc(var(--medium) * var(--ratio));
+      --xlarge: calc(var(--large) * var(--ratio));
+      --xxlarge: calc(var(--xlarge) * var(--ratio));
+      --xxxlarge: calc(var(--xxlarge) * var(--ratio));
+
+      --global-title-color: #222222;
+      --global-text-color: #5a5959;
+      --global-accent-color: #008eca;      /* Arctic blue */
+      --global-background: #f2f2f2;
+
+      --global-title-font: 'Oswald', sans-serif;
+      --global-title-weight: 700;
+      --global-title-line: 1.1;
+
+      --global-body-font: 'Heebo', sans-serif;
+      --global-body-weight: 400;
+      --global-body-line: 1.5;
+
+      --button-color: #ffffff;
+      --button-background: #008eca;
+      --button-border: 0;
+      --button-radius: 0.7rem;
+
+      --header-background: #f2f2f2;
+      --header-color: #222222;
+
+      --panel-bg: #ffffffcc; /* slight translucency for glass effect */
+      --panel-border: #e5eef5;
+      --panel-shadow: 0 20px 50px rgba(0,0,0,.10);
+
+      --ink: var(--global-title-color);
+      --muted: #6b7280;
+
+      --ok: #16a34a;
+      --warn: #efb400;
+      --alert: #ff6a2b;
+
+      --radius-xl: 18px;
+      --radius-lg: 14px;
+      --radius-md: 12px;
+
+      
+      --brand-1: #0a77b5;  
+      --brand-2: #008eca;  
+      --brand-3: #38bdf8;  
+      --brand-4: #ffffff;  
+    }
+
+    
+:root{
+  
+  --brand: var(--button-background);     
+ 
+  --bg1: #d8efff;   
+  --bg2: #bfe4ff;   
+  --bg3: #ffffff;   
+}
+
+html[data-theme="dark"]{
+  
+  --bg1: #021826;   
+  --bg2: #07324d;   
+  --bg3: #0b1422;   
+}
+
+    html[data-theme="dark"]{
+      --global-title-color: #eaf1ff;
+      --global-text-color: #0d6ea3;
+      --global-background: #0b1422;
+      --header-background: #0b1422;
+      --header-color: #eaf1ff;
+
+      --panel-bg: #0f1a2dcc;
+      --panel-border: #1b2a46;
+      --panel-shadow: 0 24px 60px rgba(0,0,0,.40);
+
+      --muted: #a8b3cc;
+
+      --brand-1: #062a44;
+      --brand-2: #0b4e78;
+      --brand-3: #0d6ea3;
+      --brand-4: #0b1422;
+    }
+
+    *{ box-sizing:border-box }
+    html,body{ height:100% }
+    
+body{
+  margin:0;
+  color: var(--global-text-color);
+  font-family: var(--global-body-font);
+  font-weight: var(--global-body-weight);
+  line-height: var(--global-body-line);
+  background: var(--bg3);              
+  position: relative;
+  overflow-x: hidden;
+}
+
+body::before{
+  content:"";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1200px 900px at -10% -20%, var(--bg1) 0%, transparent 60%),
+    radial-gradient(1200px 900px at 110% 10%, var(--bg2) 0%, transparent 65%),
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--brand) 22%, #ffffff 78%),
+      color-mix(in srgb, var(--brand) 8%,  #ffffff 92%));
+  background-size: 180% 180%, 180% 180%, 220% 220%;
+  animation: bgShift 18s ease-in-out infinite alternate;
+  will-change: background-position;
+}
+
+
+html[data-theme="dark"] body::before{
+  background:
+    radial-gradient(1200px 900px at -10% -20%, #008eca33 0%, transparent 60%),
+    radial-gradient(1200px 900px at 110% 10%, #00000080 0%, transparent 65%),
+    linear-gradient(160deg, #000000, #008eca);
+  background-size: 180% 180%, 180% 180%, 220% 220%;
+}
+
+
+
+@supports not (background: color-mix(in srgb, #000 50%, #fff 50%)) {
+  body::before{
+    background:
+      radial-gradient(1200px 900px at -10% -20%, var(--bg1) 0%, transparent 60%),
+      radial-gradient(1200px 900px at 110% 10%, var(--bg2) 0%, transparent 65%),
+      linear-gradient(160deg, #eaf6ff, #f7fbff);
+    background-size: 180% 180%, 180% 180%, 220% 220%;
+  }
+}
+
+@supports not (background: color-mix(in srgb, #000 50%, #fff 50%)) {
+  html[data-theme="dark"] body::before{
+    background:
+      radial-gradient(1200px 900px at -10% -20%, var(--bg1) 0%, transparent 60%),
+      radial-gradient(1200px 900px at 110% 10%, var(--bg2) 0%, transparent 65%),
+      linear-gradient(160deg, #0e2235, #0a1624);
+    background-size: 180% 180%, 180% 180%, 220% 220%;
+  }
+}
+
+
+@keyframes bgShift{
+  0%   { background-position: 0% 0%, 100% 0%, 0% 50% }
+  50%  { background-position: 50% 40%, 50% 60%, 100% 50% }
+  100% { background-position: 0% 0%, 100% 0%, 0% 50% }
+}
+
+@media (prefers-reduced-motion: reduce){
+  body::before{ animation: none }
+}
+
+
+.skip-link{ position:absolute; left:-9999px; top:0; background:#000; color:#fff; padding:8px 12px; border-radius:8px }
+.skip-link:focus{ left:12px; z-index:1000 }
+
+
+    h1,h2,h3{
+      font-family: var(--global-title-font);
+      font-weight: var(--global-title-weight);
+      line-height: var(--global-title-line);
+      color: var(--global-title-color);
+      letter-spacing:.2px;
+    }
+    h1{ font-size: var(--xxlarge); margin:.2em 0 }
+    h2{ font-size: var(--xlarge) }
+    h3{ font-size: var(--large) }
+
+   
+    header{
+      position:sticky; top:0; z-index:40;
+      background: linear-gradient(90deg, rgba(255,255,255,.75), rgba(255,255,255,.55));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--header-color);
+      border-bottom:1px solid var(--panel-border);
+      padding: 10px 12px;
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+    }
+    html[data-theme="dark"] header{
+      background: linear-gradient(90deg, rgba(11,20,34,.75), rgba(11,20,34,.55));
+    }
+    .brand{ display:flex; align-items:center; gap:12px }
+    .brand .title{ font-size: var(--large); color: var(--global-title-color) }
+    .brand .sub{ font-size: .9rem; color: var(--muted) }
+
+    .header-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+    .segmented{
+      display:flex; border:1px solid var(--panel-border); border-radius: var(--radius-lg); overflow:hidden;
+      background: #ffffff66;
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    html[data-theme="dark"] .segmented{ background:#0f1a2d66 }
+    .segmented button{
+      background: transparent; color: var(--global-title-color); border:none;
+      padding: 10px 12px; font-size: 16px; cursor:pointer;
+      transition: background .2s ease, color .2s ease, transform .05s ease;
+    }
+    
+.segmented .btn-ghost#btn-admin{
+  background: var(--brand) !important;
+  color: #fff !important;
+  border: 1.5px solid var(--brand) !important;
+}
+.segmented .btn-ghost#btn-admin:hover{
+  background: var(--brand-hover) !important;
+  border-color: var(--brand-hover) !important;
+}
+
+    .segmented button[aria-pressed="true"]{ background: rgba(0,0,0,.06) }
+    html[data-theme="dark"] .segmented button[aria-pressed="true"]{ background: rgba(255,255,255,.12) }
+    .segmented button:hover{ background: rgba(0,0,0,.06) }
+    html[data-theme="dark"] .segmented button:hover{ background: rgba(255,255,255,.12) }
+    .segmented button:active{ transform: scale(.98) }
+
+      
+:root{
+  
+  --brand: var(--button-background);   
+  --brand-hover: #0b7ab5;             
+  --btn-fg: #ffffff;                   
+}
+
+
+.btn, .btn-primary, .btn-ghost{
+  display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+  min-height: 44px; padding: 10px 16px;
+  background: var(--brand);
+  color: var(--btn-fg);
+  border: 1.5px solid var(--brand);
+  border-radius: var(--button-radius);
+  cursor:pointer;
+  transition: transform .06s ease, box-shadow .25s ease,
+              background .18s ease, border-color .18s ease, color .18s ease;
+  will-change: transform, box-shadow;
+}
+.btn:hover, .btn-primary:hover, .btn-ghost:hover{
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(0,0,0,.14);
+}
+.btn:active, .btn-primary:active, .btn-ghost:active{ transform: translateY(1px) }
+.btn:focus, .btn-primary:focus, .btn-ghost:focus{
+  outline:none; box-shadow: 0 0 0 4px rgba(0,142,202,.28);
+}
+
+
+html[data-theme="dark"] .btn,
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .btn-ghost{
+  background: var(--brand);
+  color: #ffffff;
+  border-color: var(--brand);
+}
+html[data-theme="dark"] .btn:hover,
+html[data-theme="dark"] .btn-primary:hover,
+html[data-theme="dark"] .btn-ghost:hover{
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+  color:#ffffff;
+}
+
+
+.btn.btn-sm{
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: .9rem;
+  border-radius: calc(var(--button-radius) - 4px);
+}
+.maint-card .btn-sm{ margin-top:8px }
+
+    main{ max-width: 1200px; margin: 18px auto; padding: 0 16px; display:flex; flex-direction:column; gap:16px }
+
+    .panel{
+      background: var(--panel-bg);
+      border:1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--panel-shadow);
+      padding: 16px;
+    }
+    .panel h2{ margin:0 0 10px 0 }
+
+    
+    .kpi{ display:grid; grid-template-columns:repeat(3, minmax(220px,1fr)); gap:12px }
+    .kcard{
+      padding:14px 16px; border:1px solid var(--panel-border);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(246,251,255,.9));
+    }
+    html[data-theme="dark"] .kcard{
+      background: linear-gradient(180deg, #0f1a2d, #0b1422);
+    }
+    .klabel{ font-size:.9rem; color: var(--muted) }
+    .kval{ font-family: var(--global-title-font); font-weight:700; font-size: calc(var(--large) * 1.1); color: var(--global-title-color) }
+
+   
+.maintlist{
+  display:grid;
+  grid-template-columns:repeat(3, minmax(220px,1fr));
+  gap:12px;
+  margin-top:8px;
+}
+.maint-card{
+  padding:12px 14px;
+  border:1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(246,251,255,.9));
+}
+html[data-theme="dark"] .maint-card{
+  background: linear-gradient(180deg, #0f1a2d, #0b1422);
+}
+.maint-top{
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:6px;
+}
+.maint-reg{
+  font-weight:700; color: var(--global-title-color);
+}
+.maint-hours{
+  font-size:1rem; color: var(--muted);
+}
+.maint-hours .num{
+  font-family: var(--global-title-font);
+  font-weight:700; font-size:1.3rem; color: var(--global-title-color);
+}
+.maint-badge{
+  display:inline-block; padding:3px 8px; border-radius:999px;
+  font-size:12px; font-weight:600; color:#fff;
+}
+.maint-badge.ok{ background: var(--ok) }
+.maint-badge.due-soon{ background: var(--warn); color:#1b1b1b }
+.maint-badge.due-now{ background: var(--alert) }
+
+ 
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+    
+    input, select, textarea{
+      font: inherit; min-height: 46px; padding: 10px 12px;
+      border:1.5px solid var(--panel-border); border-radius: var(--radius-md);
+      background:#fff; color:var(--ink);
+      transition: border-color .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease;
+    }
+    input[type="date"],
+input[type="time"],
+input[type="datetime-local"]{
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: none;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="date"]::-webkit-clear-button,
+input[type="time"]::-webkit-clear-button,
+input[type="datetime-local"]::-webkit-clear-button,
+input[type="date"]::-webkit-inner-spin-button,
+input[type="time"]::-webkit-inner-spin-button,
+input[type="datetime-local"]::-webkit-inner-spin-button{
+  display: none !important;
+  -webkit-appearance: none;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+    
+.field{ display:flex; flex-direction:column; gap:4px }
+.field-label{ font-size:.85rem; color: var(--muted) }
+.field-help{
+  font-size:.8rem;
+  color: var(--muted);
+  margin-top: 2px;
+  max-width: 42ch;
+}
+
+
+
+.input-wrap{ display:flex; align-items:center; gap:8px }
+
+
+.picker-btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:40px; height:40px; border-radius: var(--radius-md);
+  border:1.5px solid var(--panel-border);
+  background: #fff; color: var(--global-title-color);
+  cursor:pointer; transition: box-shadow .2s ease, background .2s ease;
+}
+.picker-btn:hover{ box-shadow: 0 6px 16px rgba(0,0,0,.12) }
+.picker-btn svg{ width:18px; height:18px }
+
+
+html[data-theme="dark"] .picker-btn{
+  background:#0a1424; border-color:#223355; color:#eaf1ff;
+}
+
+    input:focus, select:focus, textarea:focus{ outline:none; box-shadow: 0 0 0 4px rgba(0,142,202,.22) }
+
+    html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea{
+  background:#0a1424; color:#eaf1ff; border-color:#223355;
+  color-scheme: dark; 
+}
+
+
+#map{
+  min-height:520px;
+  position:relative;
+  z-index:1;                 
+  background:#e9f3ff;        
+}
+.leaflet-container{ background:transparent !important; }
+
+.legend{
+  margin-top:10px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  font-size:14px;
+}
+.legend-title{
+  font-weight:600; color: var(--muted);
+  margin-right:2px;
+}
+.legend-item{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:6px 10px;
+  border:1px solid var(--panel-border);
+  border-radius:999px;
+  background:#fff;
+}
+html[data-theme="dark"] .legend-item{
+  background:#0f1a2d;
+}
+.legend-emoji{
+  font-size:18px; line-height:1; display:inline-block;
+}
+
+    .table-wrap{ overflow:auto; border:1px solid var(--panel-border); border-radius: var(--radius-lg); background:#fff }
+    html[data-theme="dark"] .table-wrap{ background:#0f1a2d }
+    table{ width:100%; border-collapse:separate; border-spacing:0 }
+    thead th{
+      position:sticky; top:0; z-index:1; font-weight:700; text-align:left;
+      background:#f7fbff; border-bottom:1px solid var(--panel-border);
+      padding:12px 10px; color: var(--ink);
+    }
+    html[data-theme="dark"] thead th{ background:#0f1a2d; color:#eaf1ff }
+    td{ padding:12px 10px; border-bottom:1px solid var(--panel-border); font-size:16px }
+    tbody tr:hover{ background:#f9fbff }
+    html[data-theme="dark"] tbody tr:hover{ background:#0e1a33 }
+    .clickable-row{ cursor:pointer }
+    
+#tbl-missions td:last-child{
+  display: flex;          
+    flex-wrap: nowrap;       
+  gap: 8px;              
+  align-items: center;
+}
+#tbl-missions td:last-child .btn{
+  margin: 0;              
+}
+
+    
+.visually-hidden{
+  position:absolute!important;width:1px;height:1px;margin:-1px;border:0;padding:0;clip:rect(0 0 0 0);overflow:hidden;white-space:nowrap
+}
+
+
+    .badge{ display:inline-block; padding:4px 10px; border-radius:999px; font-size:14px; color:#fff }
+    .b-active{ background: var(--alert) }
+    .b-standby{ background: var(--warn); color:#1b1b1b }
+    .b-done{ background: var(--ok) }
+
+   
+    .wxgrid{ display:grid; grid-template-columns:repeat(3, minmax(220px,1fr)); gap:12px }
+    .wxcard{
+      border:1px solid var(--panel-border); border-radius: var(--radius-lg);
+      padding:12px 14px; background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(249,251,255,.95));
+    }
+    html[data-theme="dark"] .wxcard{ background: linear-gradient(180deg, #0f1a2d, #0b1422) }
+    .wxcard .label{ font-size:.9rem; color: var(--muted) }
+    .wxcard .value{ font-size:1.15rem; font-weight:700; color: var(--global-title-color) }
+
+   
+    @media (max-width: 960px){
+      .kpi{ grid-template-columns:1fr }
+      .wxgrid{ grid-template-columns:1fr }
+    }
+    
+
+.site-footer {
+  position: relative;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  padding: 10px 5px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #ffffff; 
+  background: rgba(0, 142, 202, 0.75);
+  z-index: 1000;
+  backdrop-filter: blur(4px); 
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+.custom-mission-icon {
+  text-align: center;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+dialog{ border:none; border-radius: var(--radius-xl); padding:0 }
+dialog::backdrop{ background: rgba(0,0,0,.35); backdrop-filter: blur(2px) }
+
+
+  </style>
+</head>
+<body>
+    <a href="#main" class="skip-link">Skip to content</a>
+  <header>
+    <div class="brand">
+      <span aria-hidden="true" style="font-size:1.6rem">🚁</span>
+      <div>
+        <div class="title">Flight Operations Center Dashboard</div>
+        <div class="sub" data-i18n="subtitle">Prototype Presentation — Front-End Web Development Demo for Aviation Companies</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <!-- Admin login -->
+      <div class="segmented" role="group" aria-label="Admin">
+        <input id="admin-password" type="password" placeholder="Admin password (try: fireadmin123)" style="min-width:240px;background:transparent;border:none;color:inherit;padding:10px 12px" />
+        <button id="btn-admin" class="btn-ghost">Login</button>
+      </div>
+      <!-- Language -->
+      <div class="segmented" role="group" aria-label="Language">
+        <button id="lang-en" aria-pressed="true">EN</button>
+        <button id="lang-nb" aria-pressed="false">NO</button>
+      </div>
+      <!-- Theme -->
+      <div class="segmented" role="group" aria-label="Theme">
+        <button id="theme-light" aria-pressed="true" title="Light">☀️</button>
+        <button id="theme-dark" aria-pressed="false" title="Dark">🌙</button>
+      </div>
+      <!-- Export missions -->
+      <button class="btn btn-primary" id="btn-export" data-i18n="export">Export CSV</button>
+    </div>
+  </header>
+
+    <main id="main">
+
+    <!-- KPI -->
+    <section class="panel">
+      <h2 data-i18n="overview">Overview</h2>
+      <div class="kpi">
+        <div class="kcard"><div class="klabel" data-i18n="kpi_active">Active Missions</div><div id="kpi-active" class="kval">—</div></div>
+        <div class="kcard"><div class="klabel" data-i18n="kpi_standby">Standby Aircraft</div><div id="kpi-standby" class="kval">2</div></div>
+        <div class="kcard"><div class="klabel" data-i18n="kpi_fuel">Total Fuel (L)</div><div id="kpi-fuel" class="kval">—</div></div>
+      </div>
+            <!-- Maintenance countdown -->
+      <h3 data-i18n="maint_countdown_title" style="margin:10px 0 6px">Maintenance countdown</h3>
+            <div id="maint-list" class="maintlist" aria-label="Maintenance countdown"></div>
+      <h3 data-i18n="maint_completed_title" style="margin:12px 0 6px">Completed maintenance</h3>
+      <div class="table-wrap">
+
+                <div class="row" style="margin:6px 0 8px">
+  <button class="btn btn-sm" id="btn-export-notes-txt" data-i18n="maint_export_notes_txt">Export notes (TXT)</button>
+  <button class="btn btn-sm" id="btn-export-notes-pdf" data-i18n="maint_export_notes_pdf">Export notes (PDF)</button>
+</div>
+
+
+        <table id="tbl-maint" role="table" aria-label="Completed maintenance table">
+    <thead>
+  <tr>
+    <th data-i18n="maint_tbl_when">When (UTC)</th>
+    <th data-i18n="maint_tbl_aircraft">Aircraft</th>
+    <th data-i18n="maint_tbl_technician">Technician</th>
+    <th data-i18n="maint_tbl_notes">Notes</th>
+    <th data-i18n="maint_tbl_actions">Actions</th>
+  </tr>
+  </thead>
+
+
+          <tbody></tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <!-- MAP + search -->
+    <section class="panel" aria-label="Operational map">
+      <h2 data-i18n="map_title">Operational Map</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input id="place" type="search" placeholder="Search a place (e.g., Bodø)" aria-label="Search a place"/>
+        <button class="btn" id="btn-search" data-i18n="btn_weather">Show Weather</button>
+        <div class="segmented" role="group" aria-label="Wind units">
+          <button id="unit-kt" aria-pressed="true" title="Knots">kt</button>
+          <button id="unit-kmh" aria-pressed="false" title="km/h">km/h</button>
+        </div>
+        <span class="klabel" id="coords-hint" data-i18n="click_hint">Click on the map to see coordinates & weather.</span>
+      </div>
+            <!-- Weather -->
+      <h3 data-i18n="weather_title" style="margin:8px 0 6px">Weather (last observation)</h3>
+      <div class="wxgrid" style="margin-bottom:10px">
+        <div class="wxcard"><div class="label" data-i18n="wx_loc">Location</div><div class="value" id="wx-location">—</div></div>
+        <div class="wxcard"><div class="label" data-i18n="wx_time">Time (UTC)</div><div class="value" id="wx-time">—</div></div>
+        <div class="wxcard"><div class="label" data-i18n="wx_temp">Temp / RH</div><div class="value" id="wx-temp">—</div></div>
+        <div class="wxcard"><div class="label" data-i18n="wx_wind">Wind</div><div class="value" id="wx-wind">—</div></div>
+        <div class="wxcard"><div class="label" data-i18n="wx_clouds">Clouds</div><div class="value" id="wx-clouds">—</div></div>
+        <div class="wxcard"><div class="label" data-i18n="wx_precip">Precip</div><div class="value" id="wx-precip">—</div></div>
+      </div>
+
+      <div id="map"></div>
+      <!-- Legend emoji -->
+<div class="legend" aria-label="Map legend">
+  <span class="legend-title">Legend:</span>
+  <span class="legend-item">
+    <span class="legend-emoji" role="img" aria-label="Active mission">🚁</span>
+    Active mission
+  </span>
+  <span class="legend-item">
+    <span class="legend-emoji" role="img" aria-label="Standby mission">🟠</span>
+    Standby mission
+  </span>
+  <span class="legend-item">
+    <span class="legend-emoji" role="img" aria-label="Complete mission">🟢</span>
+    Complete mission
+  </span>
+  <span class="legend-item">
+    <span class="legend-emoji" role="img" aria-label="Firefighting mission">🔥</span>
+    Firefighting mission
+  </span>
+  <span class="legend-item">
+    <span class="legend-emoji" role="img" aria-label="Fuel depot">🛢️</span>
+    Fuel depot
+  </span>
+</div>
+
+      <!-- Fuel controls -->
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btn-add-barrel">Add barrel at clicked/selected point</button>
+        <button class="btn" id="btn-use-location" title="Create depot at my GPS position">Use my location</button>
+        <input id="barrel-name" type="text" placeholder="Depot name" style="min-width:200px" />
+        <input id="barrel-liters" type="number" placeholder="Liters (e.g., 2000)" />
+        <input id="barrel-count" type="number" placeholder="# Barrels (e.g., 5)" />
+        <input id="barrel-lat" type="number" step="0.000001" placeholder="Lat (optional)" />
+        <input id="barrel-lng" type="number" step="0.000001" placeholder="Lng (optional)" />
+        <span class="klabel" id="selected-badge">Selected: —</span>
+      </div>
+
+      <div class="table-wrap" style="margin-top:10px">
+        <table id="tbl-fuel" role="table" aria-label="Fuel depots table">
+  <caption class="visually-hidden">Fuel depots list</caption>
+  <thead>
+            <tr>
+              <th>Name</th><th>Lat</th><th>Lng</th><th># Barrels</th><th>Liters</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="klabel" style="margin-top:6px">Total fuel: <strong id="fuel-total">0</strong> L</div>
+    </section>
+
+
+    <!-- MISSIONS -->
+    <section class="panel" aria-label="Missions">
+      <h2 data-i18n="missions_title">Missions</h2>
+      <!-- Add Mission -->
+<details id="add-mission" style="margin:8px 0">
+  <summary class="btn" style="display:inline-flex">＋ Add mission</summary>
+  <div class="row" style="margin-top:10px; gap:12px; flex-wrap:wrap; align-items:flex-start">
+  <div class="field" style="min-width:260px; flex:1">
+    <label for="m-title" class="field-label" data-i18n="m_title_label">Mission title</label>
+    <input id="m-title" type="text" placeholder="Wildfire — Skien" aria-describedby="m-title-help" />
+    <small id="m-title-help" class="field-help" data-i18n="m_title_help">Short and clear (e.g., “Wildfire — Skien”).</small>
+  </div>
+
+  <div class="field">
+    <label for="m-type" class="field-label" data-i18n="m_type_label">Type</label>
+    <select id="m-type" title="Type">
+      <option value="Firefighting">Firefighting</option>
+      <option value="Mission">Mission</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="m-status" class="field-label" data-i18n="m_status_label">Status</label>
+    <select id="m-status" title="Status">
+      <option>Active</option>
+      <option>Standby</option>
+      <option>Complete</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="m-priority" class="field-label" data-i18n="m_priority_label">Priority</label>
+    <select id="m-priority" title="Priority">
+      <option>High</option><option>Normal</option><option>Low</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="m-aircraft" class="field-label" data-i18n="m_aircraft_label">Aircraft</label>
+    <input id="m-aircraft" type="text" placeholder="LN-OPS" style="width:160px" aria-describedby="m-aircraft-help" />
+    <small id="m-aircraft-help" class="field-help" data-i18n="m_aircraft_help">Registration or callsign (e.g., LN-OPS).</small>
+  </div>
+
+  <div class="field">
+    <label for="m-start" class="field-label" data-i18n="m_start_label">Mission start</label>
+    <div class="input-wrap">
+      <input id="m-start" type="datetime-local" title="Start" />
+      <button type="button" class="picker-btn" data-for="m-start" aria-label="Open calendar">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 3v4M16 3v4M3 11h18" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="m-end" class="field-label" data-i18n="m_end_label">Mission end</label>
+    <div class="input-wrap">
+      <input id="m-end" type="datetime-local" title="End" />
+      <button type="button" class="picker-btn" data-for="m-end" aria-label="Open calendar">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 3v4M16 3v4M3 11h18" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="m-lat" class="field-label" data-i18n="m_lat_label">Latitude</label>
+    <input id="m-lat" type="number" step="0.00001" placeholder="59.20900" style="width:160px" aria-describedby="m-lat-help" />
+    <small id="m-lat-help" class="field-help" data-i18n="m_lat_help">Decimal degrees. Click the map to autofill.</small>
+  </div>
+
+  <div class="field">
+    <label for="m-lng" class="field-label" data-i18n="m_lng_label">Longitude</label>
+    <input id="m-lng" type="number" step="0.00001" placeholder="9.60800" style="width:160px" aria-describedby="m-lng-help" />
+    <small id="m-lng-help" class="field-help" data-i18n="m_lng_help">Decimal degrees. Click the map to autofill.</small>
+  </div>
+
+  <div class="field" style="min-width:220px">
+    <label for="m-crew" class="field-label" data-i18n="m_crew_label">Crew</label>
+    <select id="m-crew" multiple title="Crew" style="min-width:220px; height:48px" aria-describedby="m-crew-help"></select>
+    <small id="m-crew-help" class="field-help" data-i18n="m_crew_help">Hold Ctrl/⌘ to select multiple.</small>
+  </div>
+
+  <div class="field" style="align-self:flex-end">
+    <label class="field-label visually-hidden">—</label>
+    <button class="btn btn-primary" id="m-add-go">Add</button>
+  </div>
+</div>
+
+</details>
+
+      <div class="row" style="margin-bottom:10px">
+        <label class="klabel" for="filter-status" data-i18n="filter_status">Filter by status</label>
+        <select id="filter-status">
+          <option value="" data-i18n="all">All</option>
+          <option>Active</option>
+          <option>Standby</option>
+          <option>Complete</option>
+        </select>
+        <label class="klabel" for="filter-q" data-i18n="search">Search</label>
+        <input id="filter-q" type="search" placeholder="Title, aircraft, crew…" />
+      </div>
+
+      <div class="table-wrap">
+        <table id="tbl-missions" role="table" aria-label="Missions table">
+  <caption class="visually-hidden">Missions list</caption>
+  <thead>
+            <tr>
+              <th data-i18n="th_title">Title</th>
+              <th data-i18n="th_status">Status</th>
+              <th data-i18n="th_priority">Priority</th>
+              <th data-i18n="th_aircraft">Aircraft</th>
+              <th data-i18n="th_start">Start</th>
+              <th data-i18n="th_end">End</th>
+              <th data-i18n="th_crew">Crew</th>
+              <th data-i18n="th_coords">Coords</th>
+              <th data-i18n="th_actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+   <!-- CHECKLISTS -->
+<section class="panel" aria-label="Checklists">
+  <h2>Checklists</h2>
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn" id="btn-export-checks">Export checklists (TXT)</button>
+    <button class="btn" id="btn-print-checks" title="Print or save as PDF">Print checklists</button>
+
+  </div>
+  <div class="row" style="align-items:flex-start; gap:12px">
+    <div class="panel" style="flex:1">
+      <h3>Firefighting — EMERGENCY</h3>
+      <label><input type="checkbox" class="ck-ff" value="Red/Orange alert confirmed"> Red/Orange alert confirmed</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="TFR/NOTAM checked"> TFR/NOTAM checked</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Bucket inspected"> Bucket inspected</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Retardant/foam available"> Retardant/foam available</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Primary water source confirmed"> Primary water source confirmed</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Alternate water source confirmed"> Alternate water source confirmed</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Crew PPE (gloves, goggles, mask)"> Crew PPE (gloves, goggles, mask)</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Ops frequency & backup set"> Ops frequency & backup set</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Winds & visibility acceptable"> Winds & visibility acceptable</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Fuel planning"> Fuel planning</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Briefing"> Briefing</label><br/>
+      <label><input type="checkbox" class="ck-ff" value="Ground crew contact confirmed"> Ground crew contact confirmed</label><br/>
+    </div>
+
+    <div class="panel" style="flex:1">
+      <h3>Missions</h3>
+      <label><input type="checkbox" class="ck-std" value="Aircraft preflight complete"> Aircraft preflight complete</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Weight & balance computed"> Weight & balance computed</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Fuel checked & endurance OK"> Fuel checked & endurance OK</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Weather & alternates reviewed"> Weather & alternates reviewed</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Route & terrain hazards briefed"> Route & terrain hazards briefed</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Radio check (ops/emergency)"> Radio check (ops/emergency)</label><br/>
+      <label><input type="checkbox" class="ck-std" value="PPE onboard (helmet, vest)"> PPE onboard (helmet, vest)</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Flight plan filed/updated"> Flight plan filed/updated</label><br/>
+      <label><input type="checkbox" class="ck-std" value="Passengers briefed (if any)"> Passengers briefed (if any)</label><br/>
+    </div>
+  </div>
+</section>
+
+
+    <!-- CHARTS -->
+    <section class="panel" aria-label="Charts">
+      <h2 data-i18n="charts_title">Activity & Hours</h2>
+      <div id="chart-container">
+        <canvas id="fireCountChart"></canvas>
+        <canvas id="activityChart"></canvas>
+        <canvas id="hoursFoughtChart"></canvas>
+      </div>
+    </section>
+  </main>
+<!-- Edit Mission Dialog -->
+<dialog id="dlg-edit">
+  <form method="dialog" class="panel" style="min-width:min(720px,96vw);">
+    <h3>Edit Mission</h3>
+    <div class="row" style="gap:12px; flex-wrap:wrap; align-items:flex-start">
+  <div class="field" style="min-width:260px; flex:1">
+    <label for="e-title" class="field-label" data-i18n="m_title_label">Mission title</label>
+    <input id="e-title" type="text" placeholder="Wildfire — Skien" aria-describedby="e-title-help" />
+    <small id="e-title-help" class="field-help" data-i18n="m_title_help">Short and clear (e.g., “Wildfire — Skien”).</small>
+  </div>
+
+  <div class="field">
+    <label for="e-type" class="field-label" data-i18n="m_type_label">Type</label>
+    <select id="e-type" title="Type">
+      <option value="Firefighting">Firefighting</option>
+      <option value="Mission">Mission</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label class="field-label" data-i18n="m_status_label">Status</label>
+    <div class="segmented" role="group" aria-label="Status">
+      <button type="button" id="e-status-active"   aria-pressed="false">Active</button>
+      <button type="button" id="e-status-standby"  aria-pressed="false">Standby</button>
+      <button type="button" id="e-status-complete" aria-pressed="false">Complete</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="e-priority" class="field-label" data-i18n="m_priority_label">Priority</label>
+    <select id="e-priority" title="Priority">
+      <option>High</option><option>Normal</option><option>Low</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="e-aircraft" class="field-label" data-i18n="m_aircraft_label">Aircraft</label>
+    <input id="e-aircraft" type="text" placeholder="LN-OPS" style="width:160px" aria-describedby="e-aircraft-help" />
+    <small id="e-aircraft-help" class="field-help" data-i18n="m_aircraft_help">Registration or callsign (e.g., LN-OPS).</small>
+  </div>
+
+  <div class="field">
+    <label for="e-start" class="field-label" data-i18n="m_start_label">Mission start</label>
+    <div class="input-wrap">
+      <input id="e-start" type="datetime-local" title="Start" />
+      <button type="button" class="picker-btn" data-for="e-start" aria-label="Open calendar">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 3v4M16 3v4M3 11h18" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="e-end" class="field-label" data-i18n="m_end_label">Mission end</label>
+    <div class="input-wrap">
+      <input id="e-end" type="datetime-local" title="End" />
+      <button type="button" class="picker-btn" data-for="e-end" aria-label="Open calendar">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 3v4M16 3v4M3 11h18" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="e-lat" class="field-label" data-i18n="m_lat_label">Latitude</label>
+    <input id="e-lat" type="number" step="0.00001" placeholder="59.20900" style="width:160px" aria-describedby="e-lat-help" />
+    <small id="e-lat-help" class="field-help" data-i18n="m_lat_help">Decimal degrees. Click the map to autofill.</small>
+  </div>
+
+  <div class="field">
+    <label for="e-lng" class="field-label" data-i18n="m_lng_label">Longitude</label>
+    <input id="e-lng" type="number" step="0.00001" placeholder="9.60800" style="width:160px" aria-describedby="e-lng-help" />
+    <small id="e-lng-help" class="field-help" data-i18n="m_lng_help">Decimal degrees. Click the map to autofill.</small>
+  </div>
+
+  <div class="field" style="min-width:220px">
+    <label for="e-crew" class="field-label" data-i18n="m_crew_label">Crew</label>
+    <select id="e-crew" multiple title="Crew" style="min-width:220px; height:48px" aria-describedby="e-crew-help"></select>
+    <small id="e-crew-help" class="field-help" data-i18n="m_crew_help">Hold Ctrl/⌘ to select multiple.</small>
+  </div>
+</div>
+
+    <div class="row" style="margin-top:10px;justify-content:flex-end;gap:8px">
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn btn-primary" id="e-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Tech Notes Viewer -->
+<dialog id="dlg-maint">
+    <form method="dialog" class="panel" style="min-width:min(680px,96vw);">
+    <h3 data-i18n="maint_dlg_title">Tech Notes</h3>
+    <div id="dlg-maint-meta" class="klabel" style="margin:6px 0 10px"></div>
+
+    <pre id="dlg-maint-notes" style="white-space:pre-wrap;font-family:inherit;background:#fff3;padding:10px;border:1px solid var(--panel-border);border-radius:12px;max-height:40vh;overflow:auto"></pre>
+        <div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px">
+      <button class="btn" value="cancel" data-i18n="maint_btn_close">Close</button>
+      <button type="button" class="btn" id="btn-maint-download" data-i18n="maint_btn_download_txt">Download TXT</button>
+      <button type="button" class="btn btn-primary" id="btn-maint-print" data-i18n="maint_btn_print_pdf">Print / Save PDF</button>
+    </div>
+
+  </form>
+</dialog>
+
+
+  <script>
+    
+    const I18N = {
+      en:{ subtitle:"Prototype Presentation — Front-End Web Development Demo for Aviation Companies", export:"Export CSV",
+        overview:"Overview", kpi_active:"Active Missions", kpi_standby:"Standby Aircraft", kpi_fuel:"Total Fuel (L)",
+        map_title:"Operational Map", btn_weather:"Show Weather", click_hint:"Click on the map to see coordinates & weather.",
+        weather_title:"Weather (last observation)", wx_loc:"Location", wx_time:"Time (UTC)", wx_temp:"Temp / RH", wx_wind:"Wind", wx_clouds:"Clouds", wx_precip:"Precip",
+        missions_title:"Missions", filter_status:"Filter by status", search:"Search", all:"All",
+        th_title:"Title", th_status:"Status", th_priority:"Priority", th_aircraft:"Aircraft", th_start:"Start", th_end:"End", th_crew:"Crew", th_coords:"Coords", th_actions:"Actions",
+m_start_label:"Mission start", m_end_label:"Mission end",
+charts_title:"Activity & Hours", action_focus:"Focus", action_edit:"Edit", action_complete:"Complete"
+, m_title_label:"Mission title",
+m_title_help:"Short and clear (e.g., “Wildfire — Skien”).",
+m_type_label:"Type",
+m_status_label:"Status",
+m_priority_label:"Priority",
+m_aircraft_label:"Aircraft",
+m_aircraft_help:"Registration or callsign (e.g., LN-OPS).",
+m_lat_label:"Latitude",
+m_lat_help:"Decimal degrees. Click the map to autofill.",
+m_lng_label:"Longitude",
+m_lng_help:"Decimal degrees. Click the map to autofill.",
+
+m_crew_label:"Crew",
+m_crew_help:"Hold Ctrl/⌘ to select multiple.",   
+maint_countdown_title:"Maintenance countdown",
+maint_completed_title:"Completed maintenance",
+maint_export_notes_txt:"Export notes (TXT)",
+maint_export_notes_pdf:"Export notes (PDF)",
+maint_tbl_when:"When (UTC)",
+maint_tbl_aircraft:"Aircraft",
+maint_tbl_technician:"Technician",
+maint_tbl_notes:"Notes",
+maint_tbl_actions:"Actions",
+maint_dlg_title:"Tech Notes",
+maint_btn_close:"Close",
+maint_btn_download_txt:"Download TXT",
+maint_btn_print_pdf:"Print / Save PDF",
+maint_view:"View",
+maint_when:"When",
+maint_aircraft:"Aircraft",
+maint_technician:"Technician",
+maint_no_notes:"No notes to export.",
+maint_doc_title:"Maintenance Notes"
+
+
+      },
+      nb:{ subtitle:"Prototype Presentation — Front-End Web Development Demo for Aviation Companies", export:"Eksporter CSV",
+        overview:"Oversikt", kpi_active:"Aktive oppdrag", kpi_standby:"Helikoptre i beredskap", kpi_fuel:"Totalt drivstoff (L)",
+        map_title:"Operativt kart", btn_weather:"Vis vær", click_hint:"Klikk på kartet for koordinater og vær.",
+        weather_title:"Vær (siste observasjon)", wx_loc:"Sted", wx_time:"Tid (UTC)", wx_temp:"Temp / RH", wx_wind:"Vind", wx_clouds:"Skyer", wx_precip:"Nedbør",
+        missions_title:"Oppdrag", filter_status:"Filtrer på status", search:"Søk", all:"Alle",
+        th_title:"Tittel", th_status:"Status", th_priority:"Prioritet", th_aircraft:"Luftfartøy", th_start:"Start", th_end:"Slutt", th_crew:"Mannskap", th_coords:"Koordinater", th_actions:"Handlinger",
+m_start_label:"Oppdragsstart", m_end_label:"Oppdragsslutt",
+charts_title:"Aktivitet og timer", action_focus:"Fokus", action_edit:"Rediger", action_complete:"Fullfør"
+, m_title_label:"Oppdragstittel",
+m_title_help:"Kort og tydelig (f.eks. «Skogbrann — Skien»).",
+m_type_label:"Type",
+m_status_label:"Status",
+m_priority_label:"Prioritet",
+m_aircraft_label:"Luftfartøy",
+m_aircraft_help:"Registrering eller kallesignal (f.eks. LN-OPS).",
+m_lat_label:"Breddegrad",
+m_lat_help:"Desimalgrader. Klikk på kartet for autofyll.",
+m_lng_label:"Lengdegrad",
+m_lng_help:"Desimalgrader. Klikk på kartet for autofyll.",
+m_crew_label:"Mannskap",
+m_crew_help:"Hold Ctrl/⌘ for å velge flere.",   
+maint_countdown_title:"Vedlikeholds–nedtelling",
+maint_completed_title:"Utført vedlikehold",
+maint_export_notes_txt:"Eksporter notater (TXT)",
+maint_export_notes_pdf:"Eksporter notater (PDF)",
+maint_tbl_when:"Når (UTC)",
+maint_tbl_aircraft:"Luftfartøy",
+maint_tbl_technician:"Tekniker",
+maint_tbl_notes:"Notater",
+maint_tbl_actions:"Handlinger",
+maint_dlg_title:"Tekniske notater",
+maint_btn_close:"Lukk",
+maint_btn_download_txt:"Last ned TXT",
+maint_btn_print_pdf:"Skriv ut / lagre PDF",
+maint_view:"Vis",
+maint_when:"Når",
+maint_aircraft:"Luftfartøy",
+maint_technician:"Tekniker",
+maint_no_notes:"Ingen notater å eksportere.",
+maint_doc_title:"Vedlikeholdsnotater"
+
+      }
+    };
+
+    let lang = localStorage.getItem("lang") || "en";
+    function applyI18N(){
+      const dict = I18N[lang] || I18N.en;
+      document.querySelectorAll("[data-i18n]").forEach(el=>{
+        const key = el.getAttribute("data-i18n");
+        if(dict[key]) el.textContent = dict[key];
+      });
+      document.getElementById("lang-en").setAttribute("aria-pressed", lang==="en");
+      document.getElementById("lang-nb").setAttribute("aria-pressed", lang==="nb");
+      document.getElementById("place").placeholder = lang==="nb" ? "Søk et sted (f.eks. Bodø)" : "Search a place (e.g., Bodø)";
+      document.getElementById("filter-q").placeholder = lang==="nb" ? "Tittel, luftfartøy, mannskap…" : "Title, aircraft, crew…";
+
+setTimeout(()=>{ if (typeof renderTable === "function") renderTable(); }, 0);
+setTimeout(()=>{ if (typeof renderMaintenance === "function") renderMaintenance(); }, 0);
+setTimeout(()=>{ if (typeof renderMaintTable === "function") renderMaintTable(); }, 0);
+
+}
+    document.getElementById("lang-en").addEventListener("click", ()=>{ lang="en"; localStorage.setItem("lang","en"); applyI18N(); setTimeout(()=>renderTable(),0); });
+    document.getElementById("lang-nb").addEventListener("click", ()=>{ lang="nb"; localStorage.setItem("lang","nb"); applyI18N(); setTimeout(()=>renderTable(),0); });
+
+    /* ========== THEME ========== */
+    const htmlEl = document.documentElement;
+    let theme = localStorage.getItem("theme") || "light";
+    function applyTheme(){
+      htmlEl.setAttribute("data-theme", theme);
+      document.getElementById("theme-light").setAttribute("aria-pressed", theme==="light");
+      document.getElementById("theme-dark").setAttribute("aria-pressed", theme==="dark");
+    }
+    document.getElementById("theme-light").addEventListener("click", ()=>{ theme="light"; localStorage.setItem("theme","light"); applyTheme(); });
+    document.getElementById("theme-dark").addEventListener("click", ()=>{ theme="dark"; localStorage.setItem("theme","dark"); applyTheme(); });
+    applyI18N(); applyTheme();
+
+    /* ========== ADMIN ========== */
+    let isAdmin = false;
+    document.getElementById("btn-admin").addEventListener("click", ()=>{
+      const input = document.getElementById("admin-password").value.trim();
+      if(input === "fireadmin123"){
+        isAdmin = true;
+        document.getElementById("admin-password").disabled = true;
+        document.getElementById("btn-admin").disabled = true;
+        alert(lang==="nb" ? "Admin-modus aktivert" : "Admin mode enabled");
+        renderFuelTable(); refreshFuelMarkers();
+      }else{
+        alert(lang==="nb" ? "Feil passord" : "Wrong password");
+      }
+    });
+
+    /* ========== MAP + WEATHER ========== */
+    const map = L.map("map").setView([60.5, 6.3], 6);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{ attribution:"&copy; OpenStreetMap contributors" }).addTo(map);
+    // garantisci il ridisegno se il layout si assesta dopo
+setTimeout(()=>{ try{ map.invalidateSize(); }catch(_){} }, 0);
+setTimeout(()=>{ try{ map.invalidateSize(); }catch(_){} }, 300);
+window.addEventListener('resize', ()=>{ try{ map.invalidateSize(); }catch(_){} });
+
+    let wxMarker = null;
+    let lastClick = null;
+
+    // Wind units
+    let windUnit = localStorage.getItem("windUnit") || "kt";
+    function applyUnitButtons(){
+      document.getElementById("unit-kt").setAttribute("aria-pressed", windUnit==="kt");
+      document.getElementById("unit-kmh").setAttribute("aria-pressed", windUnit==="kmh");
+    }
+    applyUnitButtons();
+    document.getElementById("unit-kt").addEventListener("click", ()=>{ windUnit="kt"; localStorage.setItem("windUnit","kt"); applyUnitButtons(); if(lastClick) showPointWeather(lastClick.lat,lastClick.lng,lastClick.label); });
+    document.getElementById("unit-kmh").addEventListener("click", ()=>{ windUnit="kmh"; localStorage.setItem("windUnit","kmh"); applyUnitButtons(); if(lastClick) showPointWeather(lastClick.lat,lastClick.lng,lastClick.label); });
+
+    // Aliases (Skjen/Shane -> Skien)
+    const PLACE_ALIASES = {
+      "shane":  { lat:59.209, lng:9.608, label:"Skien, NO" },
+      "skjen":  { lat:59.209, lng:9.608, label:"Skien, NO" },
+      "skien":  { lat:59.209, lng:9.608, label:"Skien, NO" }
+    };
+    async function geocodePlace(name){
+      const key = name.trim().toLowerCase();
+      if(PLACE_ALIASES[key]) return PLACE_ALIASES[key];
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${lang}&format=json`;
+      const r = await fetch(url); if(!r.ok) throw new Error("geocoding");
+      const j = await r.json(); const p = j?.results?.[0]; if(!p) return null;
+      return { lat:p.latitude, lng:p.longitude, label:`${p.name}${p.admin1?`, ${p.admin1}`:""}${p.country?`, ${p.country}`:""}` };
+    }
+    async function fetchLiveWeather(lat,lng){
+      const speedUnitParam = windUnit==="kt" ? "kn" : "kmh";
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}`
+        + `&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,precipitation`
+        + `&windspeed_unit=${speedUnitParam}&precipitation_unit=mm&timezone=UTC`;
+      const r = await fetch(url); if(!r.ok) throw new Error("weather");
+      const c = (await r.json()).current || {};
+      return { time:c.time||"", temp:c.temperature_2m, rh:c.relative_humidity_2m, wind_dir:c.wind_direction_10m, wind:c.wind_speed_10m, gust:c.wind_gusts_10m, clouds:c.cloud_cover, precip:c.precipitation };
+    }
+    function setWx(id,val){ document.getElementById(id).textContent = (val??val===0)? String(val) : "—"; }
+    function setWxAll(lat,lng,label,w){
+      setWx("wx-location", label || `N${lat.toFixed(3)} E${lng.toFixed(3)}`);
+      setWx("wx-time", (w.time||"").replace("T"," ").replace("Z","Z"));
+      setWx("wx-temp", (w.temp!=null? `${w.temp} °C`:"—") + (w.rh!=null? ` / ${w.rh}%`:""));
+      const dir = Number.isFinite(w.wind_dir) ? String(w.wind_dir).padStart(3,"0")+"°" : "VRB";
+      const unitLabel = windUnit==="kt" ? "kt" : "km/h";
+      setWx("wx-wind", Number.isFinite(w.wind)? `${dir} ${w.wind} ${unitLabel}${Number.isFinite(w.gust)?` (G${w.gust})`:""}` : "—");
+      setWx("wx-clouds", Number.isFinite(w.clouds)? `${w.clouds}%`:"—");
+      setWx("wx-precip", Number.isFinite(w.precip)? `${w.precip} mm`:"—");
+    }
+    async function showPointWeather(lat,lng,label=""){
+      try{
+        const w = await fetchLiveWeather(lat,lng);
+        setWxAll(lat,lng,label,w);
+        const html = `<div style="font-size:14px"><b>WX</b><br/>${document.getElementById("wx-time").textContent}<br/>Temp ${w.temp}°C / RH ${w.rh}%<br/>Wind ${document.getElementById("wx-wind").textContent}<br/>Clouds ${document.getElementById("wx-clouds").textContent} · Precip ${document.getElementById("wx-precip").textContent}</div>`;
+        if(wxMarker){ wxMarker.setLatLng([lat,lng]).setPopupContent(html).openPopup(); }
+        else{ wxMarker = L.marker([lat,lng]).addTo(map).bindPopup(html).openPopup(); }
+      }catch(e){ setWxAll(lat,lng,label,{}) }
+    }
+
+    map.on("click", async (e)=>{
+      const {lat,lng} = e.latlng; lastClick = {lat,lng};
+      document.getElementById("coords-hint").textContent = `${(lang==="nb"?"Valgt":"Selected")}: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      document.getElementById("barrel-lat").value = lat.toFixed(6);
+document.getElementById("barrel-lng").value = lng.toFixed(6);
+document.getElementById("selected-badge").textContent = `Selected: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+      await showPointWeather(lat,lng);
+    });
+
+    async function doSearch(){
+      const q = document.getElementById("place").value.trim();
+      if(!q) return;
+      const place = await geocodePlace(q).catch(()=>null);
+      if(!place){ alert(lang==="nb"?"Sted ikke funnet":"Place not found"); return; }
+      map.setView([place.lat, place.lng], 8, {animate:true});
+      lastClick = {lat:place.lat, lng:place.lng, label:place.label};
+      document.getElementById("barrel-lat").value = place.lat.toFixed(6);
+document.getElementById("barrel-lng").value = place.lng.toFixed(6);
+document.getElementById("selected-badge").textContent = `Selected: ${place.lat.toFixed(6)}, ${place.lng.toFixed(6)} (${place.label})`;
+
+      await showPointWeather(place.lat, place.lng, place.label);
+    }
+    document.getElementById("btn-search").addEventListener("click", doSearch);
+    document.getElementById("place").addEventListener("keydown",(e)=>{ if(e.key==="Enter"){ e.preventDefault(); doSearch(); } });
+
+    /* ========== FUEL BARRELS ========== */
+    const fuelLayer = L.layerGroup().addTo(map);
+    
+const missionLayer = L.layerGroup().addTo(map);
+
+    
+const BARREL_LITERS = 200;
+
+    let fuelDepots = [
+  { id: crypto.randomUUID(), name:"Depot — Sandefjord", lat:59.1313, lng:10.2167, barrels:12, liters:2400 },
+  { id: crypto.randomUUID(), name:"Depot — Ulefoss",    lat:59.2830, lng:9.2660,  barrels:5,  liters:1000 },
+  { id: crypto.randomUUID(), name:"Depot — Larvik",     lat:59.0490, lng:10.0340, barrels:8,  liters:1600 }
+,{
+  id: crypto.randomUUID(), name:"Depot — Porsgrunn",   lat:59.1410, lng:9.6570,  barrels:6, liters:1200
+},{
+  id: crypto.randomUUID(), name:"Depot — Holmestrand", lat:59.4870, lng:10.3160, barrels:9, liters:1800
+}
+ 
+];
+
+
+  function fuelIcon(amount){
+  return L.divIcon({
+    className: "",
+    html: `
+      <div style="display:inline-flex;flex-direction:column;align-items:center;line-height:1;">
+        <span style="font-size:18px;line-height:1;">🛢️</span>
+        <span style="margin-top:-3px;background:#fff;border:1px solid #0b7ab5;border-radius:6px;padding:0 3px;line-height:1;">
+          <b style="font-size:12px;line-height:1;">${amount}</b>
+        </span>
+      </div>
+    `
+  });
+}
+
+    function popupContent(dep){
+      const base = `<strong>${dep.name}</strong><br/>${dep.lat.toFixed(6)}, ${dep.lng.toFixed(6)}<br/>Barrels: <b>${dep.barrels}</b> · Liters: <b>${dep.liters.toLocaleString()}</b>`;
+
+      if(!isAdmin) return base + `<br/><small>(admin login to edit)</small>`;
+      return base + `
+        <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap">
+          <button class="btn" onclick="depositFuel('${dep.id}')">Deposit</button>
+          <button class="btn" onclick="withdrawFuel('${dep.id}')">Withdraw</button>
+          <button class="btn" onclick="editDepot('${dep.id}')">Edit</button>
+          <button class="btn" onclick="removeDepot('${dep.id}')">Remove</button>
+        </div>`;
+    }
+    function refreshFuelMarkers(){
+      fuelLayer.clearLayers();
+      fuelDepots.forEach(dep=>{
+        const m = L.marker([dep.lat,dep.lng], {icon:fuelIcon(dep.barrels)}).addTo(fuelLayer).bindPopup(popupContent(dep));
+        dep._marker = m;
+      });
+      renderFuelTable(); updateFuelTotal();
+    }
+    function renderFuelTable(){
+      const tb = document.querySelector("#tbl-fuel tbody"); tb.innerHTML = "";
+      fuelDepots.forEach(dep=>{
+        const tr = document.createElement("tr");
+        tr.dataset.id = dep.id;               
+tr.classList.add('clickable-row');    
+tr.title = "Click to focus on map";   
+
+        tr.innerHTML = `
+        
+          <td>${dep.name}</td>
+          <td>${dep.lat.toFixed(6)}</td>
+<td>${dep.lng.toFixed(6)}</td>
+
+          <td>${dep.barrels}</td>
+          <td>${dep.liters.toLocaleString()}</td>
+          <td>
+            ${isAdmin ? `
+              <button class="btn" onclick="depositFuel('${dep.id}')">Deposit</button>
+              <button class="btn" onclick="withdrawFuel('${dep.id}')">Withdraw</button>
+              <button class="btn" onclick="editDepot('${dep.id}')">Edit</button>
+              <button class="btn" onclick="removeDepot('${dep.id}')">Remove</button>
+            ` : `<span class="klabel">login to edit</span>`}
+          </td>`;
+        tb.appendChild(tr);
+      });
+    }
+    function updateFuelTotal(){
+      const total = fuelDepots.reduce((a,b)=>a+(b.liters||0),0);
+document.getElementById("fuel-total").textContent = total.toLocaleString();
+
+const kpiFuel = document.getElementById("kpi-fuel");
+if (kpiFuel) kpiFuel.textContent = total.toLocaleString();
+
+    }
+
+    // Admin func
+    window.depositFuel = function(id){
+  const dep = fuelDepots.find(d=>d.id===id); if(!dep) return;
+  const barrels = parseInt(prompt(`How many barrels to deposit? (${BARREL_LITERS} L each)\nLeave blank if none:`, ""),10);
+  const liters  = parseInt(prompt("Additional liters to deposit?\n(0 if none):", "0"),10);
+
+  const addBarrels = Number.isFinite(barrels) && barrels>0 ? barrels : 0;
+  const addLiters  = Number.isFinite(liters)  && liters>0  ? liters  : 0;
+
+  dep.barrels = Math.max(0, (dep.barrels||0) + addBarrels);
+  dep.liters  = Math.max(0, (dep.liters||0)  + addBarrels*BARREL_LITERS + addLiters);
+
+  if(dep._marker){ dep._marker.setIcon(fuelIcon(dep.barrels)).setPopupContent(popupContent(dep)); }
+  renderFuelTable(); updateFuelTotal();
+}
+
+window.withdrawFuel = function(id){
+  const dep = fuelDepots.find(d=>d.id===id); if(!dep) return;
+  const barrels = parseInt(prompt(`How many barrels to withdraw? (${BARREL_LITERS} L each)\nLeave blank if none:`, ""),10);
+  const liters  = parseInt(prompt("Additional liters to withdraw?\n(0 if none):", "0"),10);
+
+  const subBarrels = Number.isFinite(barrels) && barrels>0 ? barrels : 0;
+  const subLiters  = Number.isFinite(liters)  && liters>0  ? liters  : 0;
+
+  const totalLiters = (dep.liters||0) - subBarrels*BARREL_LITERS - subLiters;
+  dep.liters  = Math.max(0, totalLiters);
+
+  const newBarrels = (dep.barrels||0) - subBarrels;
+  dep.barrels = Math.max(0, newBarrels);
+
+  if(dep._marker){ dep._marker.setIcon(fuelIcon(dep.barrels)).setPopupContent(popupContent(dep)); }
+  renderFuelTable(); updateFuelTotal();
+}
+
+    window.editDepot = function(id){
+      const dep = fuelDepots.find(d=>d.id===id); if(!dep) return;
+      const name = prompt("Name:", dep.name) ?? dep.name;
+      const barrels = parseInt(prompt("# Barrels:", dep.barrels),10);
+      const liters = parseInt(prompt("Liters:", dep.liters),10);
+      if(name) dep.name = name;
+      if(Number.isFinite(barrels)) dep.barrels = Math.max(0, barrels);
+      if(Number.isFinite(liters)) dep.liters = Math.max(0, liters);
+      dep._marker.setIcon(fuelIcon(dep.barrels)).setPopupContent(popupContent(dep));
+      renderFuelTable(); updateFuelTotal();
+    }
+    window.removeDepot = function(id){
+      if(!confirm("Remove this depot?")) return;
+      const idx = fuelDepots.findIndex(d=>d.id===id);
+      if(idx>-1){ fuelLayer.removeLayer(fuelDepots[idx]._marker); fuelDepots.splice(idx,1); renderFuelTable(); updateFuelTotal(); }
+    }
+
+    // Add barrel aligned with selection/search/click
+    document.getElementById("btn-add-barrel").addEventListener("click", async ()=>{
+      if(!isAdmin){ alert(lang==="nb"?"Logg inn som admin først":"Please login as admin first"); return; }
+
+      let lat = parseFloat(document.getElementById("barrel-lat").value);
+      let lng = parseFloat(document.getElementById("barrel-lng").value);
+      if(!Number.isFinite(lat) || !Number.isFinite(lng)){
+        if(lastClick){ lat = lastClick.lat; lng = lastClick.lng; }
+      }
+      if(!Number.isFinite(lat) || !Number.isFinite(lng)){
+        const q = document.getElementById("place").value.trim();
+        if(q){
+          const place = await geocodePlace(q).catch(()=>null);
+          if(place){ lat = place.lat; lng = place.lng; }
+        }
+      }
+      if(!Number.isFinite(lat) || !Number.isFinite(lng)){
+        alert(lang==="nb"?"Klikk på kartet eller søk et sted først":"Click on the map or search a place first");
+        return;
+      }
+
+      const name = (document.getElementById("barrel-name").value || "Fuel depot").trim();
+      const liters = parseInt(document.getElementById("barrel-liters").value,10) || 0;
+      const barrels = parseInt(document.getElementById("barrel-count").value,10) || 1;
+      const dep = { id: crypto.randomUUID(), name, lat, lng, barrels, liters };
+      fuelDepots.push(dep);
+      refreshFuelMarkers();
+
+      document.getElementById("barrel-lat").value = lat.toFixed(6);
+document.getElementById("barrel-lng").value = lng.toFixed(6);
+document.getElementById("selected-badge").textContent = `Selected: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+      document.getElementById("barrel-liters").value = "";
+      document.getElementById("barrel-count").value = "";
+    });
+
+    // --- Create depot at current GPS position ---
+function getCurrentPositionAsync(opts){
+  return new Promise((resolve, reject)=>{
+    if(!("geolocation" in navigator)) reject(new Error("no-geolocation"));
+    navigator.geolocation.getCurrentPosition(resolve, reject, opts);
+  });
+}
+
+document.getElementById("btn-use-location").addEventListener("click", async ()=>{
+  
+  try{
+    const pos = await getCurrentPositionAsync({ enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+const lat = pos.coords.latitude;   
+const lng = pos.coords.longitude;  
+
+
+    
+    document.getElementById("barrel-lat").value = lat.toFixed(6);
+document.getElementById("barrel-lng").value = lng.toFixed(6);
+document.getElementById("selected-badge").textContent = `Selected: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+  
+
+
+   
+    lastClick = { lat, lng, label:"GPS" };
+    map.setView([lat, lng], 12, { animate:true });
+    try{ await showPointWeather(lat, lng, "GPS"); }catch(_){}
+
+    
+    const name = (document.getElementById("barrel-name").value || "Depot (GPS)").trim();
+    const dep = { id: crypto.randomUUID(), name, lat, lng, barrels:0, liters:0 };
+    if(isAdmin){
+      fuelDepots.push(dep);
+      refreshFuelMarkers();
+      
+      if (dep._marker){ try{ dep._marker.openPopup(); }catch(_){} }
+    }else{
+      alert(lang==="nb"
+        ? "Posisjonen er satt. Logg inn som admin for å opprette depot."
+        : "Location set. Login as admin to create a depot.");
+    }
+
+   
+    document.getElementById("map").scrollIntoView({ behavior:"smooth", block:"start" });
+
+  }catch(err){
+    
+    const msg = (code=>{
+      if(err && typeof err.code === "number"){
+        if(err.code===1) return lang==="nb" ? "Tillat posisjon i nettleseren." : "Please allow location access in your browser.";
+        if(err.code===2) return lang==="nb" ? "Kan ikke fastslå posisjon." : "Position unavailable.";
+        if(err.code===3) return lang==="nb" ? "Tidsavbrudd for posisjon." : "Location request timed out.";
+      }
+      if(err && err.message==="no-geolocation")
+        return lang==="nb" ? "Geolokasjon støttes ikke i denne nettleseren." : "Geolocation not supported in this browser.";
+      // HTTPS/localhost hint
+      return lang==="nb"
+        ? "Kunne ikke hente posisjon. Merk: Geolokasjon krever vanligvis HTTPS eller localhost."
+        : "Could not get location. Note: Geolocation usually requires HTTPS or localhost.";
+    })();
+    alert(msg);
+  }
+});
+
+    // --- Helpers mission markers emoji ---
+function missionEmoji(m){
+ 
+  if (m.status === "Complete" || m.status === "Resolved") return "🟢";
+  
+  if (m.status === "Standby") return "🟠";
+  
+  if (m.status === "Active") {
+    if ((m.type && m.type === "Firefighting") || /firefighting/i.test(m.title||"")) return "🔥";
+    return "🚁";
+  }
+  
+  return "🚁";
+}
+
+
+function addMissionMarker(m){
+  if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng) || !missionLayer) return;
+  const iconEmoji = missionEmoji(m);
+  const icon = L.divIcon({
+  className: "custom-mission-icon",
+  html: `<div style="font-size:24px;">${iconEmoji}</div>`,
+  iconSize: [24, 24],   
+  iconAnchor: [12, 12]  
+});
+
+  const popup =
+    `<div style="font-size:14px;line-height:1.3">
+      <b>${m.title||"Mission"}</b>
+      ${m.status?`<br>Status: ${m.status}`:""}
+      ${m.aircraft?`<br>Aircraft: ${m.aircraft}`:""}
+      ${(m.lat&&m.lng)?`<br>Coords: ${Number(m.lat).toFixed(3)}, ${Number(m.lng).toFixed(3)}`:""}
+    </div>`;
+  const mk = L.marker([m.lat, m.lng], { icon }).bindPopup(popup);
+  mk.addTo(missionLayer);
+  m._marker = mk; 
+}
+
+function refreshMissionMarkers(){
+  if (!missionLayer) return;
+  missionLayer.clearLayers();
+  (missions||[]).forEach(addMissionMarker);
+}
+
+/* ========== MAINTENANCE COUNTDOWN ========== */
+const aircraftMaint = [
+  { reg: "LN-OPS", hoursRemaining: 18 },
+  { reg: "LN-FLY", hoursRemaining: 62 },
+  { reg: "LN-TRN", hoursRemaining: 25 }
+];
+
+
+
+const maintLog = [
+  {
+    id: crypto.randomUUID(),
+    reg: "LN-OPS",
+    completedAtISO: "2025-07-03T09:40:00Z",
+    techName: "A. Nilsen",
+    notesText: "50h inspection: oil & filter replaced; blade torque check; anti-ice test OK."
+  },
+  {
+    id: crypto.randomUUID(),
+    reg: "LN-TRN",
+    completedAtISO: "2025-07-02T16:10:00Z",
+    techName: "H. Borlan",
+    notesText: "Replaced nav light; pitot-static leak test OK; avionics software update v1.2.3."
+  }
+];
+
+
+
+function maintBadge(hours){
+  if(hours <= 0)  return { cls:"due-now",  label: (lang==="nb" ? "Forfalt" : "DUE") };
+  if(hours <= 25) return { cls:"due-soon", label: (lang==="nb" ? `Forfaller om ${hours}t` : `Due in ${hours}h`) };
+  return { cls:"ok", label: "OK" };
+}
+
+function renderMaintenance(){
+  const box = document.getElementById("maint-list"); if(!box) return;
+  const remainingLabel = (lang==="nb" ? "Timer igjen" : "Hours remaining");
+  const btnComplete = (lang==="nb" ? "Fullfør vedlikehold" : "Complete maintenance");
+  const btnNotes    = (lang==="nb" ? "Tekniske notater" : "Tech notes");
+
+  box.innerHTML = aircraftMaint.map(a=>{
+    const b = maintBadge(a.hoursRemaining);
+    return `
+      <div class="maint-card">
+        <div class="maint-top">
+          <span class="maint-reg">${a.reg}</span>
+          <span class="maint-badge ${b.cls}">${b.label}</span>
+        </div>
+        <div class="maint-hours"><span class="num">${a.hoursRemaining}</span> ${remainingLabel}</div>
+        <div style="display:flex; gap:8px; margin-top:8px">
+          <button class="btn btn-sm maint-complete" data-reg="${a.reg}">${btnComplete}</button>
+          <button class="btn btn-sm maint-notes"    data-reg="${a.reg}">${btnNotes}</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+
+document.getElementById("maint-list")?.addEventListener("click",(e)=>{
+  const bComplete = e.target.closest(".maint-complete");
+  const bNotes    = e.target.closest(".maint-notes");
+  if(bComplete){
+    const reg = bComplete.getAttribute("data-reg");
+    completeMaintenance(reg);
+  }
+  if(bNotes){
+    const reg = bNotes.getAttribute("data-reg");
+    addTechNotes(reg);
+  }
+});
+
+function completeMaintenance(reg){
+  const ac = aircraftMaint.find(x=>x.reg===reg);
+  if(!ac) return;
+  const prev = ac.hoursRemaining;
+
+ 
+  const tech = prompt(lang==="nb" ? "Navn på tekniker:" : "Technician name:") || "";
+  const notes = prompt(lang==="nb" ? "Tekniske notater:" : "Technical notes:") || "";
+
+  const promptLabel = (lang==="nb"
+    ? "Neste intervall (timer til forfall, f.eks. 100):"
+    : "Next interval (hours until due, e.g., 100):");
+  const input = prompt(promptLabel, "100");
+  const nextDue = Math.max(0, parseInt(input,10) || 100);
+
+  
+  maintLog.unshift({
+  id: crypto.randomUUID(),
+  reg,
+  completedAtISO: new Date().toISOString(),
+  techName: tech || "—",
+  notesText: notes
+});
+
+
+ 
+  ac.hoursRemaining = nextDue;
+
+ 
+  renderMaintenance();
+  renderMaintTable();
+}
+
+
+function addTechNotes(reg){
+  const techLabel  = (lang==="nb" ? "Navn på tekniker:" : "Technician name:");
+  const notesLabel = (lang==="nb" ? "Tekniske notater:" : "Technical notes:");
+
+  const techIn  = prompt(techLabel, "");
+  if (techIn === null) return; 
+  const notesIn = prompt(notesLabel, "");
+  if (notesIn === null) return; 
+
+  const techName  = (techIn  || "").trim() || "—";
+  const notesText = (notesIn || "").trim() || "—";
+
+  maintLog.unshift({
+    id: crypto.randomUUID(),
+    reg,
+    completedAtISO: new Date().toISOString(),
+    techName,
+    notesText
+  });
+
+  renderMaintTable();
+}
+
+
+function formatUtcYYYYMMDD_HHMM(iso){
+  const d  = new Date(iso);
+  const y  = d.getUTCFullYear();
+  const m  = String(d.getUTCMonth()+1).padStart(2,"0");
+  const dy = String(d.getUTCDate()).padStart(2,"0");
+  const hh = String(d.getUTCHours()).padStart(2,"0");
+  const mm = String(d.getUTCMinutes()).padStart(2,"0");
+  return `${y}-${m}-${dy} ${hh}:${mm}`;
+}
+
+function renderMaintTable(){
+  const tb = document.querySelector("#tbl-maint tbody");
+  if(!tb) return;
+  tb.innerHTML = "";
+
+  maintLog.forEach(row=>{
+    const whenMin = new Date(row.completedAtISO).toISOString().slice(0,16).replace("T"," ") + " UTC";
+    const tr = document.createElement("tr");
+    const preview = (row.notesText || "—").length > 80 ? (row.notesText.slice(0,80) + "…") : (row.notesText || "—");
+    const t = I18N[lang] || I18N.en;
+
+    tr.innerHTML = `
+  <td>${whenMin}</td>
+  <td>${row.reg}</td>
+  <td>${row.techName || "—"}</td>
+  <td>${preview}</td>
+  <td><button class="btn btn-sm btn-view-maint" data-id="${row.id}">${t.maint_view}</button></td>
+`;
+
+    tb.appendChild(tr);
+  });
+}
+
+// ===== Tech Notes viewer / export =====
+let currentMaintId = null;
+
+function openMaintDialogById(id){
+  const entry = maintLog.find(x=>x.id===id);
+  if(!entry) return;
+  currentMaintId = id;
+const whenMin = new Date(entry.completedAtISO).toISOString().slice(0,16).replace("T"," ") + " UTC";
+
+    const t = I18N[lang] || I18N.en;
+  const metaHtml = `
+  <div><b>${t.maint_when}:</b> ${whenMin}</div>
+  <div><b>${t.maint_aircraft}:</b> ${entry.reg}</div>
+  <div><b>${t.maint_technician}:</b> ${entry.techName || "—"}</div>
+`;
+
+  document.getElementById("dlg-maint-meta").innerHTML = metaHtml;
+
+  document.getElementById("dlg-maint-notes").textContent = entry.notesText || "—";
+  document.getElementById("dlg-maint").showModal();
+}
+
+// open dialog botton “View”
+document.getElementById("tbl-maint")?.addEventListener("click",(e)=>{
+  const b = e.target.closest(".btn-view-maint");
+  if(!b) return;
+  openMaintDialogById(b.dataset.id);
+});
+
+// download TXT
+document.getElementById("btn-maint-download")?.addEventListener("click", ()=>{
+  const entry = maintLog.find(x=>x.id===currentMaintId);
+  if(!entry) return;
+  const whenMin = new Date(entry.completedAtISO).toISOString().slice(0,16).replace("T"," ");
+  const txt = `When: ${whenMin} UTC\nAircraft: ${entry.reg}\nTechnician: ${entry.techName || "—"}\n\nNotes:\n${entry.notesText || "—"}\n`;
+  const safeName = `${entry.reg}_${whenMin.replace(/[: ]/g,"-")}`;
+  download(`maintenance_${safeName}.txt`, txt);
+});
+
+// print / save as PDF
+function printMaint(entry){
+  const whenMin = new Date(entry.completedAtISO).toISOString().slice(0,16).replace("T"," ");
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Maintenance Notes — ${entry.reg}</title>
+<style>
+  body{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Heebo, Arial, sans-serif; padding:24px }
+  h1{ margin:0 0 8px 0; font-size:20px }
+  .meta{ color:#555; margin-bottom:12px }
+  pre{ white-space:pre-wrap; border:1px solid #ccc; padding:12px; border-radius:8px }
+</style>
+</head><body>
+  <h1>Maintenance Notes</h1>
+  <div class="meta"><b>When:</b> ${whenMin} UTC &nbsp; | &nbsp; <b>Aircraft:</b> ${entry.reg} &nbsp; | &nbsp; <b>Technician:</b> ${entry.techName || "—"}</div>
+  <pre>${(entry.notesText || "—")
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</pre>
+</body></html>`;
+  const w = window.open("", "_blank");
+  if(!w) return alert("Popup blocked. Please allow popups and try again.");
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  w.print();
+}
+
+document.getElementById("btn-maint-print")?.addEventListener("click", ()=>{
+  const entry = maintLog.find(x=>x.id===currentMaintId);
+  if(!entry) return;
+  printMaint(entry);
+});
+
+
+/* ===== Export Notes (TXT / PDF) ===== */
+function exportMaintNotesTXT(){
+  const t = I18N[lang] || I18N.en;
+  const rows = maintLog.filter(r => (r.notesText || "").trim().length > 0);
+  if(!rows.length){ alert(t.maint_no_notes || "No notes to export."); return; }
+
+  const lines = rows.map(r =>
+    `${formatUtcYYYYMMDD_HHMM(r.completedAtISO)}  —  ${r.reg}  —  ${r.techName || "—"}  —  ${(r.notesText || "").replace(/\n/g," ")}`
+  );
+
+  const today = new Date().toISOString().slice(0,10);
+  const txt = lines.join("\n");
+  download(`maintenance_notes_${today}.txt`, txt);
+}
+
+
+function exportMaintNotesPDF(){
+  try{
+    const t = I18N[lang] || I18N.en;
+    const jspdf = window.jspdf || window.jspdf?.jsPDF ? window.jspdf : null;
+    const jsPDF = jspdf?.jsPDF || window.jspdf?.jsPDF;
+    if(!jsPDF) throw new Error("no-jspdf");
+
+    const rows = maintLog.filter(r => (r.notesText || "").trim().length > 0);
+if(!rows.length){ alert(t.maint_no_notes); return; }
+
+
+    const doc = new jsPDF({ unit:"pt", format:"a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const margin = 48;
+    let y = margin;
+
+    doc.setFont("helvetica","bold"); doc.setFontSize(14);
+   
+rows.forEach((r,i)=>{
+  const head = `${formatUtcYYYYMMDD_HHMM(r.completedAtISO)} — ${r.reg} — ${r.techName || "—"}`;
+const body = r.notesText || "";
+
+
+      const text = [head, body].join("\n");
+      const wrapped = doc.splitTextToSize(text, pageW - margin*2);
+
+      
+      const needed = wrapped.length * 14 + 12;
+      if(y + needed > doc.internal.pageSize.getHeight() - margin){
+        doc.addPage(); y = margin;
+      }
+      doc.setFont("helvetica","bold"); doc.text(head, margin, y); y += 14;
+      doc.text(t.maint_doc_title, margin, y); y += 20;
+      doc.setFont("helvetica","normal"); doc.text(doc.splitTextToSize(body, pageW - margin*2), margin, y);
+      y += (doc.getTextDimensions(body).h || 14) + 10;
+      if(i < rows.length-1){ y += 6; }
+    });
+
+    const today = new Date().toISOString().slice(0,10);
+    doc.save(`maintenance_notes_${today}.pdf`);
+  }catch(_){
+    // fallback: TXT
+    exportMaintNotesTXT();
+  }
+}
+
+document.getElementById("btn-export-notes-txt")?.addEventListener("click", exportMaintNotesTXT);
+document.getElementById("btn-export-notes-pdf")?.addEventListener("click", exportMaintNotesPDF);
+
+/* ========== MISSIONS ========== */
+
+    const crewDirectory = [
+      { id:"c1", name:"H. Borlan (PIC)" },
+      { id:"c2", name:"A. Nilsen (SIC)" },
+      { id:"c3", name:"M. Olsen (Rescue)" }
+    ];
+   
+(function fillCrewPick(){
+  const sel = document.getElementById("m-crew");
+  if(!sel) return;
+  crewDirectory.forEach(c=>{
+    const opt = document.createElement("option");
+    opt.value = c.id; opt.textContent = c.name;
+    sel.appendChild(opt);
+  });
+})();
+
+       let missions = [
+      // 🔥 Firefighting — ACTIVE (2)
+      
+      {
+        id: crypto.randomUUID(),
+        title: "Wildfire — Sandefjord Dunes",
+        type: "Firefighting",
+        status: "Active",
+        priority: "High",
+        aircraft: "LN-FLY",
+        start: "2025-07-03 09:25",
+        end: "",
+        lat: 59.497,   
+        lng: 9.856,
+        crew: ["c1","c2"]
+      },
+
+      // 🚁 Mission — ACTIVE (2)
+      {
+        id: crypto.randomUUID(),
+        title: "Resupply — Torp Airport",
+        type: "Mission",
+        status: "Active",
+        priority: "Normal",
+        aircraft: "LN-OPS",
+        start: "2025-07-03 07:45",
+        end: "",
+        lat: 59.186,
+        lng: 10.258,
+        crew: ["c2"]
+      },
+      {
+        id: crypto.randomUUID(),
+        title: "Medevac — Tønsberg",
+        type: "Mission",
+        status: "Active",
+        priority: "High",
+        aircraft: "LN-TRN",
+        start: "2025-07-03 10:15",
+        end: "",
+        lat: 59.270,
+        lng: 10.407,
+        crew: ["c1","c3"]
+      },
+
+      // 🟠 Standby (2)
+      {
+        id: crypto.randomUUID(),
+        title: "Standby — Horten Base",
+        type: "Mission",
+        status: "Standby",
+        priority: "Normal",
+        aircraft: "LN-OPS",
+        start: "2025-07-03 00:00",
+        end: "",
+        lat: 59.416,
+        lng: 10.485,
+        crew: ["c2"]
+      },
+      {
+        id: crypto.randomUUID(),
+        title: "Standby — Holmestrand",
+        type: "Mission",
+        status: "Standby",
+        priority: "Low",
+        aircraft: "LN-FLY",
+        start: "2025-07-03 00:00",
+        end: "",
+        lat: 59.488,
+        lng: 10.310,
+        crew: ["c3"]
+      },
+
+      // 🟢 Complete (2)
+      {
+        id: crypto.randomUUID(),
+        title: "Training — Coastal SAR (Larvik)",
+        type: "Mission",
+        status: "Complete",
+        priority: "Low",
+        aircraft: "LN-TRN",
+        start: "2025-06-28 09:00",
+        end: "2025-06-28 11:20",
+        lat: 59.055,
+        lng: 10.030,
+        crew: ["c2"]
+      },
+      {
+        id: crypto.randomUUID(),
+        title: "Training — Fjord Recon (Sandefjord)",
+        type: "Mission",
+        status: "Complete",
+        priority: "Low",
+        aircraft: "LN-OPS",
+        start: "2025-06-29 13:10",
+        end: "2025-06-29 14:40",
+        lat: 59.145,
+        lng: 10.220,
+        crew: ["c1"]
+      }
+      ,{
+  id: crypto.randomUUID(),
+  title: "Patrol — Tønsberg Fjord",
+  type: "Mission",
+  status: "Active",
+  priority: "Normal",
+  aircraft: "LN-TBG",
+  start: "2025-07-03 10:30",
+  end: "",
+  lat: 59.270,
+  lng: 10.410,
+  crew: ["c1"]
+},{
+  id: crypto.randomUUID(),
+  title: "LZ Recon — Horten Hills",
+  type: "Mission",
+  status: "Active",
+  priority: "Normal",
+  aircraft: "LN-HRT",
+  start: "2025-07-03 12:00",
+  end: "",
+  lat: 59.420,
+  lng: 10.490,
+  crew: ["c2"]
+}
+,{
+  id: crypto.randomUUID(),
+  title: "Wildfire — Andebu Forest",
+  type: "Firefighting",
+  status: "Active",
+  priority: "High",
+  aircraft: "LN-FF1",
+  start: "2025-07-03 13:20",
+  end: "",
+  lat: 59.311,   
+  lng: 10.131,
+  crew: ["c1","c3"]
+},{
+  id: crypto.randomUUID(),
+  title: "Wildfire — Lardal Forest",
+  type: "Firefighting",
+  status: "Active",
+  priority: "High",
+  aircraft: "LN-FF2",
+  start: "2025-07-03 14:05",
+  end: "",
+  lat: 59.405,   
+  lng: 9.992,
+  crew: ["c2"]
+}
+
+
+    ];
+
+
+    // handler "Add mission"
+document.getElementById("m-add-go")?.addEventListener("click",(e)=>{
+  e.preventDefault();
+  const title = document.getElementById("m-title").value.trim();
+  const type  = document.getElementById("m-type").value;
+  const status= document.getElementById("m-status").value;
+  const priority=document.getElementById("m-priority").value;
+  const aircraft=document.getElementById("m-aircraft").value.trim();
+  const start = document.getElementById("m-start").value.replace("T"," ") || "";
+  const end   = document.getElementById("m-end").value.replace("T"," ") || "";
+  const lat   = parseFloat(document.getElementById("m-lat").value);
+  const lng   = parseFloat(document.getElementById("m-lng").value);
+  const crewSel = [...document.getElementById("m-crew").selectedOptions].map(o=>o.value);
+
+  if(!title){ alert("Title required"); return; }
+
+  const m = {
+  id: crypto.randomUUID(),
+  type, 
+  title: type==="Firefighting" ? `${title} — Firefighting` : title,
+  status, priority, aircraft,
+  start, end,
+  lat: Number.isFinite(lat)? lat : undefined,
+  lng: Number.isFinite(lng)? lng : undefined,
+  crew: crewSel
+};
+
+  missions.unshift(m);
+  renderTable();
+  addMissionMarker(m);
+
+
+  // fast reset 
+  document.getElementById("m-title").value = "";
+  document.getElementById("m-aircraft").value = "";
+  document.getElementById("m-start").value = "";
+  document.getElementById("m-end").value = "";
+  document.getElementById("m-lat").value = "";
+  document.getElementById("m-lng").value = "";
+
+  
+  if(Number.isFinite(m.lat) && Number.isFinite(m.lng)){
+    map.setView([m.lat, m.lng], 9, {animate:true});
+    showPointWeather(m.lat, m.lng, m.title);
+  }
+
+  
+  document.getElementById("add-mission").open = false;
+});
+
+    function crewNames(ids){ return (ids||[]).map(id=>crewDirectory.find(c=>c.id===id)?.name||id).join(", "); }
+    function renderTable(){
+      const q = document.getElementById("filter-q").value.trim().toLowerCase();
+      const fs = document.getElementById("filter-status").value;
+      const tbody = document.querySelector("#tbl-missions tbody");
+      tbody.innerHTML = "";
+
+      const filtered = missions.filter(m=>{
+        const hay = `${m.title} ${m.aircraft} ${crewNames(m.crew)}`.toLowerCase();
+        const okQ = !q || hay.includes(q);
+        const okS = !fs || m.status===fs;
+        return okQ && okS;
+      });
+
+      filtered.forEach(m=>{
+        const tr = document.createElement("tr");
+        const badge = m.status==="Active" ? "b-active" : m.status==="Standby" ? "b-standby" : "b-done";
+        tr.innerHTML = `
+          <td>${m.title}</td>
+          <td><span class="badge ${badge}">${m.status}</span></td>
+          <td>${m.priority}</td>
+          <td>${m.aircraft||"—"}</td>
+          <td>${m.start||"—"}</td>
+          <td>${m.end||"—"}</td>
+          <td>${crewNames(m.crew)||"—"}</td>
+          <td>${m.lat?.toFixed? m.lat.toFixed(3):"—"}, ${m.lng?.toFixed? m.lng.toFixed(3):"—"}</td>
+          
+          <td>
+            <button class="btn" data-act="focus" title="Center on map" data-id="${m.id}">${I18N[lang].action_focus}</button>
+            <button class="btn" data-act="edit"  title="Edit mission"  data-id="${m.id}">${I18N[lang].action_edit}</button>
+            <button class="btn" data-act="complete" title="Mark as complete" data-id="${m.id}">${I18N[lang].action_complete}</button>
+            </td>`;
+        tbody.appendChild(tr);
+      });
+
+      const activeCount = missions.filter(m=>m.status==="Active").length;
+const standbyCount = missions.filter(m=>m.status==="Standby").length;
+document.getElementById("kpi-active").textContent = activeCount;
+document.getElementById("kpi-standby").textContent = standbyCount;
+
+if (document.getElementById("kpi-fuel")) {
+  document.getElementById("kpi-fuel").textContent = (fuelDepots || []).reduce((a,b)=>a+(b.liters||0),0).toLocaleString();
+}
+refreshMissionMarkers();
+
+    }
+// ===== Edit Mission Modal =====
+let editingId = null;
+
+function setStatusButtons(value){
+  const dlg = document.getElementById('dlg-edit');
+  ['e-status-active','e-status-standby','e-status-complete']
+    .forEach(id => document.getElementById(id).setAttribute('aria-pressed','false'));
+  const map = { Active:'e-status-active', Standby:'e-status-standby', Complete:'e-status-complete', Resolved:'e-status-complete' };
+  (document.getElementById(map[value]) || document.getElementById('e-status-active')).setAttribute('aria-pressed','true');
+  dlg.dataset.status = (value === 'Resolved' ? 'Complete' : value);
+}
+
+function openEditModal(m){
+  editingId = m.id;
+  const dlg = document.getElementById('dlg-edit');
+
+
+  document.getElementById('e-title').value    = m.title || '';
+  document.getElementById('e-type').value     = m.type  || (/(firefighting)/i.test(m.title||'') ? 'Firefighting' : 'Mission');
+  setStatusButtons(m.status || 'Active');
+  document.getElementById('e-priority').value = m.priority || 'Normal';
+  document.getElementById('e-aircraft').value = m.aircraft || '';
+
+  
+  document.getElementById('e-start').value = m.start ? m.start.replace(' ', 'T').slice(0,16) : '';
+  document.getElementById('e-end').value   = m.end   ? m.end.replace(' ', 'T').slice(0,16)   : '';
+
+  
+  document.getElementById('e-lat').value = Number.isFinite(m.lat) ? m.lat : '';
+  document.getElementById('e-lng').value = Number.isFinite(m.lng) ? m.lng : '';
+
+  
+  const sel = document.getElementById('e-crew'); sel.innerHTML = '';
+  (crewDirectory||[]).forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = c.name;
+    if ((m.crew||[]).includes(c.id)) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  dlg.showModal();
+}
+
+
+['e-status-active','e-status-standby','e-status-complete'].forEach(id=>{
+  document.getElementById(id).addEventListener('click', ()=>{
+    setStatusButtons(id.endsWith('active') ? 'Active' : id.endsWith('standby') ? 'Standby' : 'Complete');
+  });
+});
+
+
+document.getElementById('e-save').addEventListener('click', (e)=>{
+  e.preventDefault();
+  const dlg = document.getElementById('dlg-edit');
+  const m = missions.find(x=>x.id === editingId);
+  if (!m){ dlg.close(); return; }
+
+  m.title    = document.getElementById('e-title').value.trim() || m.title;
+  m.type     = document.getElementById('e-type').value;
+  m.status   = dlg.dataset.status || m.status;
+  m.priority = document.getElementById('e-priority').value;
+  m.aircraft = document.getElementById('e-aircraft').value.trim();
+
+  const s = document.getElementById('e-start').value;
+  const e2 = document.getElementById('e-end').value;
+  m.start = s ? s.replace('T',' ') : '';
+  m.end   = e2 ? e2.replace('T',' ') : '';
+
+  const lat = parseFloat(document.getElementById('e-lat').value);
+  const lng = parseFloat(document.getElementById('e-lng').value);
+  if (Number.isFinite(lat)) m.lat = lat;
+  if (Number.isFinite(lng)) m.lng = lng;
+
+  m.crew = [...document.getElementById('e-crew').selectedOptions].map(o=>o.value);
+
+  dlg.close();
+  renderTable();
+  refreshMissionMarkers();
+});
+
+
+    document.getElementById("filter-q").addEventListener("input", renderTable);
+    document.getElementById("filter-status").addEventListener("change", renderTable);
+
+document.addEventListener("click", (e)=>{
+  const btn = e.target.closest(".picker-btn"); if(!btn) return;
+  const id = btn.getAttribute("data-for");
+  const input = document.getElementById(id);
+  if(!input) return;
+
+  if (typeof input.showPicker === "function") {
+    input.showPicker();       
+  } else {
+    input.focus();          
+    
+  }
+});
+
+    document.querySelector("#tbl-missions").addEventListener("click",(e)=>{
+      const btn = e.target.closest("button[data-act]"); if(!btn) return;
+      const id = btn.getAttribute("data-id");
+      const m = missions.find(x=>x.id===id); if(!m) return;
+      
+      if(btn.dataset.act==="focus"){
+  if(Number.isFinite(m.lat) && Number.isFinite(m.lng)){
+    map.setView([m.lat,m.lng], 9, {animate:true});
+    lastClick = {lat:m.lat, lng:m.lng, label:m.title};
+    document.getElementById("barrel-lat").value = m.lat.toFixed(6);
+document.getElementById("barrel-lng").value = m.lng.toFixed(6);
+document.getElementById("selected-badge").textContent = `Selected: ${m.lat.toFixed(6)}, ${m.lng.toFixed(6)} (${m.title})`;
+
+    showPointWeather(m.lat,m.lng,m.title);
+    
+    document.getElementById("map").scrollIntoView({behavior:"smooth", block:"start"});
+    setTimeout(()=>{ if(m._marker){ try{ m._marker.openPopup(); }catch(_){} } }, 400);
+  }
+}
+
+
+  if(btn.dataset.act==="edit"){
+  openEditModal(m);
+}
+
+if(btn.dataset.act==="complete"){
+  m.status = "Complete";
+  renderTable();
+  refreshMissionMarkers();
+}
+
+
+    });
+
+   
+document.querySelector("#tbl-fuel tbody").addEventListener("click",(e)=>{
+  
+  if (e.target.closest("button")) return;
+
+  const tr = e.target.closest("tr");
+  if (!tr) return;
+  const id = tr.dataset.id;
+  const dep = (fuelDepots || []).find(d => d.id === id);
+  if (!dep) return;
+
+
+  map.setView([dep.lat, dep.lng], 10, { animate: true });
+  lastClick = { lat: dep.lat, lng: dep.lng, label: dep.name };
+
+ 
+  document.getElementById("barrel-lat").value = dep.lat.toFixed(5);
+  document.getElementById("barrel-lng").value = dep.lng.toFixed(5);
+  document.getElementById("selected-badge").textContent =
+    `Selected: ${dep.lat.toFixed(5)}, ${dep.lng.toFixed(5)} (${dep.name})`;
+
+  
+  try { showPointWeather(dep.lat, dep.lng, dep.name); } catch(_) {}
+  if (dep._marker) { try { dep._marker.openPopup(); } catch(_) {} }
+
+  
+  document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+
+    // Export helpers
+    function download(filename, text){
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([text], {type:'text/plain'}));
+      a.download=filename; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 500);
+    }
+    document.getElementById("btn-export").addEventListener("click", ()=>{
+      const head = ["id","title","status","priority","aircraft","start","end","lat","lng","crew"];
+      const rows = missions.map(m=>[
+        m.id,m.title,m.status,m.priority,m.aircraft||"",m.start||"",m.end||"",
+        (m.lat??""),(m.lng??""),(m.crew||[]).join("|")
+      ]);
+      const csv = [head, ...rows].map(r=>r.map(v=>{
+        const s=String(v??""); return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+      }).join(",")).join("\n");
+      const today = new Date().toISOString().slice(0,10);
+      download(`missions_${today}.csv`, csv);
+    });
+
+    // Checklists export
+    document.getElementById("btn-export-checks").addEventListener("click", ()=>{
+      const ff = [...document.querySelectorAll(".ck-ff")].map(x=>`[${x.checked?"x":" "}] ${x.value}`).join("\n");
+      const std = [...document.querySelectorAll(".ck-std")].map(x=>`[${x.checked?"x":" "}] ${x.value}`).join("\n");
+      const txt = `Firefighting mission checklist:\n${ff}\n\nMission checklist:\n${std}\n`;
+      const today = new Date().toISOString().slice(0,10);
+      download(`checklists_${today}.txt`, txt);
+    });
+// Print checklists 
+document.getElementById("btn-print-checks").addEventListener("click", ()=>{
+  const ffItems  = [...document.querySelectorAll(".ck-ff")].map(x => `${x.checked ? "☑" : "☐"} ${x.value}`);
+  const stdItems = [...document.querySelectorAll(".ck-std")].map(x => `${x.checked ? "☑" : "☐"} ${x.value}`);
+  const today = new Date().toISOString().slice(0,16).replace("T"," ");
+
+  const esc = s => (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Checklists — ${today}</title>
+<style>
+  body{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Heebo,Arial,sans-serif; padding:24px }
+  h1{ margin:0 0 8px 0; font-size:20px }
+  h2{ margin:16px 0 8px 0; font-size:16px }
+  ul{ margin:0; padding-left:18px }
+  li{ margin:4px 0; }
+  .meta{ color:#555; margin-bottom:12px }
+</style>
+</head><body>
+  <h1>Checklists</h1>
+  <div class="meta">${today} UTC</div>
+
+  <h2>Firefighting — EMERGENCY</h2>
+  <ul>${ffItems.map(li => `<li>${esc(li)}</li>`).join("")}</ul>
+
+  <h2>Missions</h2>
+  <ul>${stdItems.map(li => `<li>${esc(li)}</li>`).join("")}</ul>
+</body></html>`;
+
+  const w = window.open("", "_blank");
+  if(!w){ alert("Popup blocked. Please allow popups and try again."); return; }
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  w.print();
+});
+
+    // Charts (demo)
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--global-accent-color').trim() || '#008eca';
+    new Chart(document.getElementById("fireCountChart"), {
+      type:"line",
+      data:{ labels:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+        datasets:[{ label:"Fires Extinguished", data:[1,2,0,3,1,2,1], borderColor:accent, fill:false }]},
+      options:{ responsive:true, plugins:{ legend:{position:"top"}, title:{display:true, text:"Fires Extinguished Per Day"} } }
+    });
+    new Chart(document.getElementById("activityChart"), {
+      type:"bar",
+      data:{ labels:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+        datasets:[{ label:"Missions per Day", data:[2,3,1,4,0,2,1], backgroundColor:accent }]},
+      options:{ responsive:true, plugins:{ legend:{position:"top"}, title:{display:true, text:"Weekly Mission Activity"} } }
+    });
+    new Chart(document.getElementById("hoursFoughtChart"), {
+      type:"bar",
+      data:{ labels:["Total Hours Fought"], datasets:[{ label:"Hours", data:[8.5], backgroundColor:accent }]},
+      options:{ responsive:true, plugins:{ legend:{display:false}, title:{display:true, text:"Total Fire Fighting Hours To Date"} }, scales:{ y:{beginAtZero:true} } }
+    });
+
+    // Boot
+function boot(){
+  renderTable();
+  refreshFuelMarkers();
+  refreshMissionMarkers();
+  renderMaintenance();
+  renderMaintTable();
+ 
+}
+boot();
+
+  </script>
+  <br>
+  <br>
+  <br>
+  <footer class="site-footer">
+  <p> 2025© Front-End Web Development Project for Aviation companies, coded by Stella Marrali.</p>
+</footer>
+
+</body>
+</html>
